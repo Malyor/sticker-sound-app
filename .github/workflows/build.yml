@@ -1,0 +1,472 @@
+name: Crear y Compilar AudioStick
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Generar proyecto AudioStick automáticamente
+        run: |
+          mkdir -p .github/workflows app/src/main/java/com/audiostick/app app/src/main/res/drawable app/src/main/res/values
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "AudioStick"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+
+          android {
+              namespace = "com.audiostick.app"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.audiostick.app"
+                  minSdk = 24
+                  targetSdk = 35
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+
+              buildFeatures {
+                  compose = true
+              }
+          }
+
+          dependencies {
+              implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+              implementation("androidx.activity:activity-compose:1.9.3")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.material3:material3")
+              implementation("io.github.jaredmdobson:concentus:1.0.2")
+              implementation("com.google.code.gson:gson:2.11.0")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">AudioStick</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_app_icon.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#128C7E"
+                  android:pathData="M20,0 L88,0 A20,20 0 0,1 108,20 L108,88 A20,20 0 0,1 88,108 L20,108 A20,20 0 0,1 0,88 L0,20 A20,20 0 0,1 20,0 Z" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M30,26 L78,26 A8,8 0 0,1 86,34 L86,62 L66,82 L30,82 A8,8 0 0,1 22,74 L22,34 A8,8 0 0,1 30,26 Z" />
+              <path
+                  android:fillColor="#25D366"
+                  android:pathData="M66,82 L66,68 A6,6 0 0,1 72,62 L86,62 Z" />
+              <path
+                  android:fillColor="#128C7E"
+                  android:pathData="M54,40 C51.8,40 50,41.8 50,44 L50,54 C50,56.2 51.8,58 54,58 C56.2,58 58,56.2 58,54 L58,44 C58,41.8 56.2,40 54,40 Z M44,53 L46,53 C46,57.4 49.6,61 54,61 C58.4,61 62,57.4 62,53 L64,53 C64,58.2 60.1,62.4 55,62.9 L55,67 L53,67 L53,62.9 C47.9,62.4 44,58.2 44,53 Z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+              <queries>
+                  <package android:name="com.whatsapp" />
+                  <package android:name="com.whatsapp.w4b" />
+              </queries>
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_app_icon"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <provider
+                      android:name=".StickerContentProvider"
+                      android:authorities="${applicationId}.stickercontentprovider"
+                      android:enabled="true"
+                      android:exported="true"
+                      android:readPermission="com.whatsapp.sticker.READ" />
+
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/audiostick/app/Models.kt
+          package com.audiostick.app
+
+          import android.content.Context
+          import com.google.gson.Gson
+          import com.google.gson.reflect.TypeToken
+          import java.io.File
+
+          data class StickerItem(
+              val id: String,
+              val imageFileName: String,
+              val soundFileName: String? = null,
+              val emoji: String = "😀"
+          )
+
+          data class StickerPack(
+              val identifier: String,
+              val name: String,
+              val publisher: String,
+              val trayImageFile: String = "tray.png",
+              var version: Int = 1,
+              val stickers: MutableList<StickerItem> = mutableListOf()
+          )
+
+          object PackStorage {
+              private val gson = Gson()
+
+              fun packsRoot(context: Context): File =
+                  File(context.filesDir, "packs").apply { if (!exists()) mkdirs() }
+
+              fun packDir(context: Context, packId: String): File =
+                  File(packsRoot(context), packId).apply { if (!exists()) mkdirs() }
+
+              private fun metaFile(context: Context): File =
+                  File(context.filesDir, "packs.json")
+
+              fun loadPacks(context: Context): MutableList<StickerPack> {
+                  val file = metaFile(context)
+                  if (!file.exists()) return mutableListOf()
+                  return try {
+                      val type = object : TypeToken<MutableList<StickerPack>>() {}.type
+                      gson.fromJson<MutableList<StickerPack>>(file.readText(), type) ?: mutableListOf()
+                  } catch (_: Exception) {
+                      mutableListOf()
+                  }
+              }
+
+              fun savePacks(context: Context, packs: List<StickerPack>) {
+                  metaFile(context).writeText(gson.toJson(packs))
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/audiostick/app/ImageProcessor.kt
+          package com.audiostick.app
+
+          import android.content.Context
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.graphics.Canvas
+          import android.graphics.Matrix
+          import android.graphics.Rect
+          import android.media.ExifInterface
+          import android.net.Uri
+          import java.io.ByteArrayOutputStream
+          import java.io.File
+          import kotlin.math.max
+          import kotlin.math.min
+
+          object ImageProcessor {
+
+              fun processStickerImage(
+                  context: Context,
+                  uri: Uri,
+                  outFile: File,
+                  cropSquare: Boolean
+              ): Boolean {
+                  val original = decodeWithOrientation(context, uri) ?: return false
+                  val canvasBmp = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+                  val canvas = Canvas(canvasBmp)
+
+                  if (cropSquare) {
+                      val side = min(original.width, original.height)
+                      val x = (original.width - side) / 2
+                      val y = (original.height - side) / 2
+                      val src = Rect(x, y, x + side, y + side)
+                      val dst = Rect(0, 0, 512, 512)
+                      canvas.drawBitmap(original, src, dst, null)
+                  } else {
+                      val scale = min(512f / original.width, 512f / original.height)
+                      val w = (original.width * scale).toInt().coerceAtLeast(1)
+                      val h = (original.height * scale).toInt().coerceAtLeast(1)
+                      val left = (512 - w) / 2
+                      val top = (512 - h) / 2
+                      val dst = Rect(left, top, left + w, top + h)
+                      canvas.drawBitmap(original, null, dst, null)
+                  }
+
+                  var quality = 92
+                  var bytes: ByteArray
+                  do {
+                      val baos = ByteArrayOutputStream()
+                      @Suppress("DEPRECATION")
+                      canvasBmp.compress(Bitmap.CompressFormat.WEBP, quality, baos)
+                      bytes = baos.toByteArray()
+                      quality -= 8
+                  } while (bytes.size > 95 * 1024 && quality >= 10)
+
+                  outFile.writeBytes(bytes)
+                  if (original != canvasBmp) original.recycle()
+                  canvasBmp.recycle()
+                  return bytes.size <= 100 * 1024
+              }
+
+              fun createTrayIcon(sourceWebp: File, trayOutFile: File) {
+                  val bmp = BitmapFactory.decodeFile(sourceWebp.absolutePath) ?: return
+                  val scaled = Bitmap.createScaledBitmap(bmp, 96, 96, true)
+                  val baos = ByteArrayOutputStream()
+                  scaled.compress(Bitmap.CompressFormat.PNG, 100, baos)
+                  trayOutFile.writeBytes(baos.toByteArray())
+                  bmp.recycle()
+                  scaled.recycle()
+              }
+
+              private fun decodeWithOrientation(context: Context, uri: Uri): Bitmap? {
+                  val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+                  val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                  BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, opts)
+
+                  var sample = 1
+                  val maxDim = max(opts.outWidth, opts.outHeight)
+                  while (maxDim / sample > 1024) {
+                      sample *= 2
+                  }
+
+                  val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                  val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts) ?: return null
+
+                  val rotation = try {
+                      rawBytes.inputStream().use { stream ->
+                          when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                              ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                              ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                              ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                              else -> 0f
+                          }
+                      }
+                  } catch (_: Exception) {
+                      0f
+                  }
+
+                  if (rotation == 0f) return bmp
+                  val matrix = Matrix().apply { postRotate(rotation) }
+                  val rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true)
+                  bmp.recycle()
+                  return rotated
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/audiostick/app/AudioProcessor.kt
+          package com.audiostick.app
+
+          import android.content.Context
+          import android.media.MediaCodec
+          import android.media.MediaExtractor
+          import android.media.MediaFormat
+          import android.media.MediaMetadataRetriever
+          import android.net.Uri
+          import io.github.jaredmdobson.concentus.OpusApplication
+          import io.github.jaredmdobson.concentus.OpusEncoder
+          import java.io.ByteArrayOutputStream
+          import java.io.File
+          import java.io.FileOutputStream
+          import java.nio.ByteBuffer
+          import java.nio.ByteOrder
+          import kotlin.math.min
+
+          object AudioProcessor {
+              const val SAMPLE_RATE = 48000
+              private const val FRAME_SIZE = 960 // 20ms at 48kHz
+              private const val MAX_SAMPLES = SAMPLE_RATE * 10 // 10 seconds
+
+              fun getDurationMs(context: Context, uri: Uri): Long {
+                  val retriever = MediaMetadataRetriever()
+                  return try {
+                      retriever.setDataSource(context, uri)
+                      val d = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                      d?.toLongOrNull() ?: 0L
+                  } catch (_: Exception) {
+                      0L
+                  } finally {
+                      try { retriever.release() } catch (_: Exception) {}
+                  }
+              }
+
+              fun encodePcmToOpus(pcmSamples: ShortArray, outFile: File): Boolean {
+                  val totalSamples = min(pcmSamples.size, MAX_SAMPLES)
+                  if (totalSamples < SAMPLE_RATE / 10) return false // min 0.1s
+
+                  val encoder = OpusEncoder(SAMPLE_RATE, 1, OpusApplication.OPUS_APPLICATION_AUDIO).apply {
+                      bitrate = 32000
+                  }
+
+                  val writer = OggOpusWriter(outFile)
+                  writer.writeHeaders()
+
+                  val frame = ShortArray(FRAME_SIZE)
+                  val encodedBuf = ByteArray(4000)
+                  var offset = 0
+                  var granule = 0L
+
+                  while (offset < totalSamples) {
+                      val remaining = totalSamples - offset
+                      val count = min(FRAME_SIZE, remaining)
+                      for (i in 0 until count) {
+                          frame[i] = pcmSamples[offset + i]
+                      }
+                      for (i in count until FRAME_SIZE) {
+                          frame[i] = 0
+                      }
+
+                      val len = encoder.encode(frame, 0, FRAME_SIZE, encodedBuf, 0, encodedBuf.size)
+                      granule += FRAME_SIZE
+                      val isLast = (offset + FRAME_SIZE >= totalSamples)
+                      writer.writeAudioPacket(encodedBuf.copyOf(len), granule, isLast)
+                      offset += FRAME_SIZE
+                  }
+
+                  writer.close()
+                  return outFile.exists() && outFile.length() <= 250 * 1024
+              }
+
+              fun extractAndConvertToOpus(
+                  context: Context,
+                  uri: Uri,
+                  startMs: Long,
+                  durationMs: Long,
+                  outFile: File
+              ): Boolean {
+                  val extractor = MediaExtractor()
+                  var codec: MediaCodec? = null
+                  return try {
+                      extractor.setDataSource(context, uri, null)
+                      var audioTrack = -1
+                      var trackFormat: MediaFormat? = null
+                      for (i in 0 until extractor.trackCount) {
+                          val fmt = extractor.getTrackFormat(i)
+                          val mime = fmt.getString(MediaFormat.KEY_MIME) ?: ""
+                          if (mime.startsWith("audio/")) {
+                              audioTrack = i
+                              trackFormat = fmt
+                              break
+                          }
+                      }
+                      if (audioTrack == -1 || trackFormat == null) return false
+
+                      extractor.selectTrack(audioTrack)
+                      val startUs = startMs.coerceAtLeast(0L) * 1000L
+                      val clampedDurationMs = durationMs.coerceIn(500L, 10000L)
+                      val endUs = startUs + clampedDurationMs * 1000L
+                      extractor.seekTo(startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+
+                      val mime = trackFormat.getString(MediaFormat.KEY_MIME)!!
+                      codec = MediaCodec.createDecoderByType(mime)
+                      codec.configure(trackFormat, null, null, 0)
+                      codec.start()
+
+                      var srcSampleRate = trackFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                      var srcChannels = trackFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+
+                      val pcmOut = ByteArrayOutputStream()
+                      val info = MediaCodec.BufferInfo()
+                      var inputDone = false
+                      var outputDone = false
+                      val maxBytesAllowed = (srcSampleRate.toLong() * 2L * 11L).toInt()
+
+                      while (!outputDone) {
+                          if (!inputDone) {
+                              val inIdx = codec.dequeueInputBuffer(10000)
+                              if (inIdx >= 0) {
+                                  val buf = codec.getInputBuffer(inIdx)!!
+                                  val sampleSize = extractor.readSampleData(buf, 0)
+                                  val sampleTime = extractor.sampleTime
+                                  if (sampleSize < 0 || sampleTime > endUs + 500_000L) {
+                                      codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                      inputDone = true
+                                  } else {
+                                      codec.queueInputBuffer(inIdx, 0, sampleSize, sampleTime, 0)
+                                      extractor.advance()
+                                  }
+                              }
+                          }
+
+                          val outIdx = codec.dequeueOutputBuffer(info, 10000)
+                          when {
+                              outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                                  val newFmt = codec.outputFormat
+                                  if (newFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                                      srcSampleRate = newFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                                  }
+                                  if (newFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                                      srcChannels = newFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                                  }
+                              }
+                              outIdx >= 0 -> {
+                                  val outBuf = codec.getOutputBuffer(outIdx)!!
+             
